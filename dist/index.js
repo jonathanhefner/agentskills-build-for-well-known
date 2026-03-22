@@ -27278,8 +27278,13 @@ async function discoverSkills(inputDirs) {
             // Support both real directories and symlinks to directories
             let isDir = entry.isDirectory();
             if (!isDir && entry.isSymbolicLink()) {
-                const target = await stat(join(dir, entry.name));
-                isDir = target.isDirectory();
+                try {
+                    const target = await stat(join(dir, entry.name));
+                    isDir = target.isDirectory();
+                }
+                catch {
+                    // Broken symlink — skip like a non-directory entry
+                }
             }
             if (!isDir)
                 continue;
@@ -32591,7 +32596,9 @@ async function createZip(skillDir, files, outputPath) {
         // Normalize all timestamps to epoch for determinism
         await normalizeTimestamps(tempDir);
         // -X: exclude extra file attributes; -y: store symlinks as symlinks
+        // Remove any pre-existing zip to prevent zip's default append behavior
         const absOutputPath = resolve(outputPath);
+        await rm(absOutputPath, { force: true });
         await execFileAsync("zip", ["-Xy", absOutputPath, ...files], {
             cwd: tempDir,
         });

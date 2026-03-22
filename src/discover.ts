@@ -31,8 +31,12 @@ export async function discoverSkills(inputDirs: string[]): Promise<DiscoveryResu
       // Support both real directories and symlinks to directories
       let isDir = entry.isDirectory();
       if (!isDir && entry.isSymbolicLink()) {
-        const target = await stat(join(dir, entry.name));
-        isDir = target.isDirectory();
+        try {
+          const target = await stat(join(dir, entry.name));
+          isDir = target.isDirectory();
+        } catch {
+          // Broken symlink — skip like a non-directory entry
+        }
       }
       if (!isDir) continue;
 

@@ -83,6 +83,22 @@ describe("discoverSkills", () => {
     expect(result.skills.map((s) => s.name)).toContain("real-skill");
   });
 
+  it("skips broken symlinks gracefully", async () => {
+    const dir = await makeTempDir();
+    // Create a valid skill
+    await mkdir(join(dir, "good-skill"), { recursive: true });
+    await writeFile(
+      join(dir, "good-skill", "SKILL.md"),
+      "---\nname: good\ndescription: good\n---\n",
+    );
+    // Create a broken symlink (target doesn't exist)
+    await symlink("/nonexistent/path", join(dir, "broken-link"));
+
+    const result = await discoverSkills([dir]);
+    expect(result.skills).toHaveLength(1);
+    expect(result.skills[0].name).toBe("good-skill");
+  });
+
   it("ignores files (non-directories) in the input directory", async () => {
     const dir = await makeTempDir();
     await writeFile(join(dir, "stray-file.txt"), "not a skill");

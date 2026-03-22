@@ -2,6 +2,7 @@ import {
   readdir,
   copyFile,
   mkdir,
+  mkdtemp,
   utimes,
   lutimes,
   rm,
@@ -12,7 +13,6 @@ import {
 import { join, resolve, dirname, matchesGlob } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
 const execFileAsync = promisify(execFile);
@@ -171,7 +171,9 @@ export async function createZip(
     await normalizeTimestamps(tempDir);
 
     // -X: exclude extra file attributes; -y: store symlinks as symlinks
+    // Remove any pre-existing zip to prevent zip's default append behavior
     const absOutputPath = resolve(outputPath);
+    await rm(absOutputPath, { force: true });
     await execFileAsync("zip", ["-Xy", absOutputPath, ...files], {
       cwd: tempDir,
     });
