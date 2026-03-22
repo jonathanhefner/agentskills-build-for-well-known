@@ -39,5 +39,5 @@ outputs:
     description: "Resolved path to the generated output directory."
 
 runs:
-  using: "node20"
+  using: "node24"
   main: "dist/index.js"
