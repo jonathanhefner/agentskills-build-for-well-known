@@ -9,7 +9,7 @@ import {
   readlink,
   symlink,
 } from "node:fs/promises";
-import { join, resolve, dirname } from "node:path";
+import { join, resolve, dirname, matchesGlob } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtemp } from "node:fs/promises";
@@ -28,8 +28,8 @@ export interface SkillFiles {
 
 /**
  * Recursively list files in a skill directory, excluding entries whose
- * basename matches any of the given patterns. Patterns support `*` as
- * a wildcard (matched against basenames only).
+ * basename matches any of the given patterns. Patterns are matched via
+ * `path.matchesGlob` against basenames only.
  */
 export async function listSkillFiles(
   skillDir: string,
@@ -68,14 +68,7 @@ export async function listSkillFiles(
 /** Test whether a basename matches any of the exclude patterns. */
 export function matchesExclude(name: string, patterns: string[]): boolean {
   for (const pattern of patterns) {
-    if (!pattern.includes("*")) {
-      if (name === pattern) return true;
-    } else {
-      // Convert simple glob (only *) to regex
-      const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
-      const regex = new RegExp("^" + escaped.replace(/\*/g, ".*") + "$");
-      if (regex.test(name)) return true;
-    }
+    if (matchesGlob(name, pattern)) return true;
   }
   return false;
 }

@@ -25,7 +25,7 @@ import require$$6 from 'string_decoder';
 import require$$0$7 from 'diagnostics_channel';
 import require$$2$2 from 'child_process';
 import require$$6$1 from 'timers';
-import { join, dirname, resolve } from 'node:path';
+import { join, dirname, resolve, matchesGlob } from 'node:path';
 import { readdir, stat, access, mkdtemp, mkdir, lstat, readlink, symlink, copyFile, rm, lutimes, utimes, readFile, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -32469,8 +32469,8 @@ function parseFrontmatter(content, filePath) {
 const execFileAsync = promisify(execFile);
 /**
  * Recursively list files in a skill directory, excluding entries whose
- * basename matches any of the given patterns. Patterns support `*` as
- * a wildcard (matched against basenames only).
+ * basename matches any of the given patterns. Patterns are matched via
+ * `path.matchesGlob` against basenames only.
  */
 async function listSkillFiles(skillDir, excludePatterns) {
     const files = [];
@@ -32504,17 +32504,8 @@ async function listSkillFiles(skillDir, excludePatterns) {
 /** Test whether a basename matches any of the exclude patterns. */
 function matchesExclude(name, patterns) {
     for (const pattern of patterns) {
-        if (!pattern.includes("*")) {
-            if (name === pattern)
-                return true;
-        }
-        else {
-            // Convert simple glob (only *) to regex
-            const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
-            const regex = new RegExp("^" + escaped.replace(/\*/g, ".*") + "$");
-            if (regex.test(name))
-                return true;
-        }
+        if (matchesGlob(name, pattern))
+            return true;
     }
     return false;
 }

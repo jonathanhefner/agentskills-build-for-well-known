@@ -40,7 +40,9 @@ describe("matchesExclude", () => {
   it("matches * wildcard patterns", () => {
     expect(matchesExclude("file.swp", ["*.swp"])).toBe(true);
     expect(matchesExclude("backup~", ["*~"])).toBe(true);
-    expect(matchesExclude(".test.swp", ["*.swp"])).toBe(true);
+    // Standard glob: * does not match leading dots
+    expect(matchesExclude(".test.swp", ["*.swp"])).toBe(false);
+    expect(matchesExclude(".test.swp", [".*.swp"])).toBe(true);
   });
 
   it("does not match non-matching wildcards", () => {
@@ -65,16 +67,17 @@ describe("matchesExclude", () => {
     expect(matchesExclude("xDS_Store", [".DS_Store"])).toBe(false);
   });
 
-  it("treats ? as a literal character (not a glob wildcard)", () => {
-    // ? is not a supported glob wildcard — only * is
-    expect(matchesExclude("a", ["?"])).toBe(false);
-    expect(matchesExclude("?", ["?"])).toBe(true);
+  it("supports ? as a single-character glob wildcard", () => {
+    expect(matchesExclude("a", ["?"])).toBe(true);
+    expect(matchesExclude("ab", ["?"])).toBe(false);
+    expect(matchesExclude("?.txt", ["?.txt"])).toBe(true);
+    expect(matchesExclude("a.txt", ["?.txt"])).toBe(true);
+    expect(matchesExclude("ab.txt", ["?.txt"])).toBe(false);
   });
 
-  it("does not crash on ? combined with *", () => {
-    // ? should be escaped in the regex so it doesn't act as a quantifier
-    expect(matchesExclude("foo?.txt", ["*?.txt"])).toBe(true);
-    expect(matchesExclude("foo.txt", ["*?.txt"])).toBe(false);
+  it("supports [abc] character classes", () => {
+    expect(matchesExclude("a", ["[abc]"])).toBe(true);
+    expect(matchesExclude("d", ["[abc]"])).toBe(false);
   });
 });
 
