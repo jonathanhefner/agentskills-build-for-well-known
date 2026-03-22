@@ -40,10 +40,10 @@ export async function listSkillFiles(
   async function walk(dir: string, prefix: string): Promise<void> {
     const entries = await readdir(dir, { withFileTypes: true });
     for (const entry of entries) {
-      // Never exclude SKILL.md — the spec requires it in every archive
-      if (entry.name !== "SKILL.md" && matchesExclude(entry.name, excludePatterns)) continue;
-
       const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
+      // Never exclude SKILL.md — the spec requires it in every archive
+      if (entry.name !== "SKILL.md" && matchesExclude(entry.name, relPath, excludePatterns))
+        continue;
       if (entry.isSymbolicLink()) {
         // Include symlinks as leaf entries — tar/zip preserve them as-is.
         // Do not recurse into symlinked directories.
@@ -65,10 +65,16 @@ export async function listSkillFiles(
   };
 }
 
-/** Test whether a basename matches any of the exclude patterns. */
-export function matchesExclude(name: string, patterns: string[]): boolean {
+/**
+ * Test whether an entry matches any of the exclude patterns.
+ * Patterns without "/" match against the basename (at any depth).
+ * Patterns with "/" match against the full relative path.
+ * This follows the .gitignore convention.
+ */
+export function matchesExclude(basename: string, relPath: string, patterns: string[]): boolean {
   for (const pattern of patterns) {
-    if (matchesGlob(name, pattern)) return true;
+    const target = pattern.includes("/") ? relPath : basename;
+    if (matchesGlob(target, pattern)) return true;
   }
   return false;
 }
