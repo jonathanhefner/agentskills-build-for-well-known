@@ -1,0 +1,237 @@
+import { describe, it, expect, afterEach } from 'vitest'
+import { join } from 'node:path'
+import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { tmpdir } from 'node:os'
+import {
+  matchesExclude,
+  listSkillFiles,
+  createTarGz,
+  createZip
+} from '../src/archive.js'
+import { computeFileDigest } from '../src/digest.js'
+
+const execFileAsync = promisify(execFile)
+const fixturesDir = join(import.meta.dirname, '..', '__fixtures__', 'skills')
+const simpleSkillDir = join(fixturesDir, 'simple-skill')
+const complexSkillDir = join(fixturesDir, 'complex-skill')
+
+const tempDirs: string[] = []
+async function makeTempDir(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'archive-test-'))
+  tempDirs.push(dir)
+  return dir
+}
+
+afterEach(async () => {
+  for (const dir of tempDirs) {
+    await rm(dir, { recursive: true, force: true })
+  }
+  tempDirs.length = 0
+})
+
+describe('matchesExclude', () => {
+  it('matches exact names', () => {
+    expect(matchesExclude('.git', ['.git'])).toBe(true)
+    expect(matchesExclude('.gitignore', ['.gitignore'])).toBe(true)
+  })
+
+  it('does not match partial names', () => {
+    expect(matchesExclude('.gitignore', ['.git'])).toBe(false)
+    expect(matchesExclude('.gitt', ['.git'])).toBe(false)
+  })
+
+  it('matches * wildcard patterns', () => {
+    expect(matchesExclude('file.swp', ['*.swp'])).toBe(true)
+    expect(matchesExclude('backup~', ['*~'])).toBe(true)
+    expect(matchesExclude('.test.swp', ['*.swp'])).toBe(true)
+  })
+
+  it('does not match non-matching wildcards', () => {
+    expect(matchesExclude('file.txt', ['*.swp'])).toBe(false)
+    expect(matchesExclude('file.swp.bak', ['*.swp'])).toBe(false)
+  })
+
+  it('matches against multiple patterns', () => {
+    const patterns = ['.git', '.DS_Store', '*.swp']
+    expect(matchesExclude('.git', patterns)).toBe(true)
+    expect(matchesExclude('.DS_Store', patterns)).toBe(true)
+    expect(matchesExclude('x.swp', patterns)).toBe(true)
+    expect(matchesExclude('SKILL.md', patterns)).toBe(false)
+  })
+
+  it('returns false for empty pattern list', () => {
+    expect(matchesExclude('anything', [])).toBe(false)
+  })
+
+  it('handles patterns with dots correctly', () => {
+    // The dot in .DS_Store should be literal, not regex wildcard
+    expect(matchesExclude('xDS_Store', ['.DS_Store'])).toBe(false)
+  })
+})
+
+describe('listSkillFiles', () => {
+  it('lists all files in a simple skill', async () => {
+    const result = await listSkillFiles(simpleSkillDir, [])
+    expect(result.files).toEqual(['SKILL.md'])
+    expect(result.isSingleFile).toBe(true)
+  })
+
+  it('lists all files in a complex skill', async () => {
+    const result = await listSkillFiles(complexSkillDir, [])
+    expect(result.files).toContain('SKILL.md')
+    expect(result.files).toContain('scripts/deploy.sh')
+    expect(result.files).toContain('references/COMMANDS.md')
+    expect(result.isSingleFile).toBe(false)
+  })
+
+  it('returns files in sorted order', async () => {
+    const result = await listSkillFiles(complexSkillDir, [])
+    expect(result.files).toEqual([...result.files].sort())
+  })
+
+  it('excludes files matching patterns', async () => {
+    const dir = await makeTempDir()
+    await writeFile(join(dir, 'SKILL.md'), 'content')
+    await writeFile(join(dir, '.gitignore'), 'ignored')
+    await writeFile(join(dir, 'backup.swp'), 'swap')
+    await writeFile(join(dir, 'notes~'), 'tilde')
+
+    const result = await listSkillFiles(dir, ['.gitignore', '*.swp', '*~'])
+    expect(result.files).toEqual(['SKILL.md'])
+    expect(result.isSingleFile).toBe(true)
+  })
+
+  it('excludes directories matching patterns', async () => {
+    const dir = await makeTempDir()
+    await writeFile(join(dir, 'SKILL.md'), 'content')
+    await mkdir(join(dir, '.git'), { recursive: true })
+    await writeFile(join(dir, '.git', 'config'), 'git config')
+    await mkdir(join(dir, 'scripts'), { recursive: true })
+    await writeFile(join(dir, 'scripts', 'run.sh'), 'script')
+
+    const result = await listSkillFiles(dir, ['.git'])
+    expect(result.files).toEqual(['SKILL.md', 'scripts/run.sh'])
+    expect(result.isSingleFile).toBe(false)
+  })
+
+  it('identifies multi-file skill as not single-file', async () => {
+    const dir = await makeTempDir()
+    await writeFile(join(dir, 'SKILL.md'), 'content')
+    await writeFile(join(dir, 'extra.txt'), 'extra')
+
+    const result = await listSkillFiles(dir, [])
+    expect(result.isSingleFile).toBe(false)
+  })
+})
+
+describe('createTarGz', () => {
+  it('creates a valid tar.gz archive', async () => {
+    const outDir = await makeTempDir()
+    const outputPath = join(outDir, 'test.tar.gz')
+
+    await createTarGz(
+      complexSkillDir,
+      ['SKILL.md', 'references/COMMANDS.md', 'scripts/deploy.sh'],
+      outputPath
+    )
+
+    // Verify archive contents
+    const { stdout } = await execFileAsync('tar', ['-tzf', outputPath])
+    const entries = stdout
+      .trim()
+      .split('\n')
+      .map((e) => e.replace(/\/$/, ''))
+      .sort()
+
+    expect(entries).toContain('SKILL.md')
+    expect(entries).toContain('scripts/deploy.sh')
+    expect(entries).toContain('references/COMMANDS.md')
+  })
+
+  it('does not include a wrapper directory', async () => {
+    const outDir = await makeTempDir()
+    const outputPath = join(outDir, 'test.tar.gz')
+
+    await createTarGz(complexSkillDir, ['SKILL.md'], outputPath)
+
+    const { stdout } = await execFileAsync('tar', ['-tzf', outputPath])
+    const entries = stdout.trim().split('\n')
+
+    // No entry should start with the skill directory name
+    for (const entry of entries) {
+      expect(entry.startsWith('complex-skill/')).toBe(false)
+    }
+  })
+
+  it('produces deterministic archives', async () => {
+    const outDir1 = await makeTempDir()
+    const outDir2 = await makeTempDir()
+    const output1 = join(outDir1, 'test.tar.gz')
+    const output2 = join(outDir2, 'test.tar.gz')
+
+    const files = ['SKILL.md', 'references/COMMANDS.md', 'scripts/deploy.sh']
+    await createTarGz(complexSkillDir, files, output1)
+    await createTarGz(complexSkillDir, files, output2)
+
+    const digest1 = await computeFileDigest(output1)
+    const digest2 = await computeFileDigest(output2)
+    expect(digest1).toBe(digest2)
+  })
+})
+
+describe('createZip', () => {
+  it('creates a valid zip archive', async () => {
+    const outDir = await makeTempDir()
+    const outputPath = join(outDir, 'test.zip')
+
+    await createZip(
+      complexSkillDir,
+      ['SKILL.md', 'references/COMMANDS.md', 'scripts/deploy.sh'],
+      outputPath
+    )
+
+    // Verify archive contents
+    const { stdout } = await execFileAsync('unzip', ['-l', outputPath])
+    expect(stdout).toContain('SKILL.md')
+    expect(stdout).toContain('scripts/deploy.sh')
+    expect(stdout).toContain('references/COMMANDS.md')
+  })
+
+  it('produces deterministic archives', async () => {
+    const outDir1 = await makeTempDir()
+    const outDir2 = await makeTempDir()
+    const output1 = join(outDir1, 'test.zip')
+    const output2 = join(outDir2, 'test.zip')
+
+    const files = ['SKILL.md', 'references/COMMANDS.md', 'scripts/deploy.sh']
+    await createZip(complexSkillDir, files, output1)
+    await createZip(complexSkillDir, files, output2)
+
+    const digest1 = await computeFileDigest(output1)
+    const digest2 = await computeFileDigest(output2)
+    expect(digest1).toBe(digest2)
+  })
+
+  it('does not modify source files', async () => {
+    const srcDir = await makeTempDir()
+    await writeFile(join(srcDir, 'SKILL.md'), 'content')
+    await writeFile(join(srcDir, 'extra.txt'), 'extra')
+
+    const outDir = await makeTempDir()
+    const outputPath = join(outDir, 'test.zip')
+
+    const { mtimeMs: beforeMs } = await import('node:fs').then((fs) =>
+      fs.statSync(join(srcDir, 'SKILL.md'))
+    )
+
+    await createZip(srcDir, ['SKILL.md', 'extra.txt'], outputPath)
+
+    const { mtimeMs: afterMs } = await import('node:fs').then((fs) =>
+      fs.statSync(join(srcDir, 'SKILL.md'))
+    )
+
+    expect(afterMs).toBe(beforeMs)
+  })
+})

@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  test-action:
+    name: Integration Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: build
+        uses: ./
+        with:
+          skills: ./__fixtures__/skills
+          output: ./test-output/.well-known/agent-skills
+
+      - name: Verify output directory exists
+        run: test -d "${{ steps.build.outputs.output-directory }}"
+
+      - name: Verify index.json exists and is valid JSON
+        run: python3 -c "import json; json.load(open('./test-output/.well-known/agent-skills/index.json'))"
+
+      - name: Verify skill artifacts
+        run: |
+          # simple-skill should be a SKILL.md copy
+          test -f ./test-output/.well-known/agent-skills/simple-skill/SKILL.md
+
+          # complex-skill should be a tar.gz archive
+          test -f ./test-output/.well-known/agent-skills/complex-skill.tar.gz
+
+          # Verify archive contains expected files
+          tar -tzf ./test-output/.well-known/agent-skills/complex-skill.tar.gz | grep SKILL.md
+          tar -tzf ./test-output/.well-known/agent-skills/complex-skill.tar.gz | grep scripts/deploy.sh
+
+      - name: Verify index.json content
+        run: |
+          INDEX="./test-output/.well-known/agent-skills/index.json"
+
+          # Check schema
+          SCHEMA=$(python3 -c "import json; print(json.load(open('$INDEX'))['\$schema'])")
+          if [ "$SCHEMA" != "https://schemas.agentskills.io/discovery/0.2.0/schema.json" ]; then
+            echo "::error::Unexpected schema: $SCHEMA"
+            exit 1
+          fi
+
+          # Check skill count
+          COUNT=$(python3 -c "import json; print(len(json.load(open('$INDEX'))['skills']))")
+          if [ "$COUNT" != "2" ]; then
+            echo "::error::Expected 2 skills, got $COUNT"
+            exit 1
+          fi
