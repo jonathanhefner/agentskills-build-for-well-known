@@ -32484,7 +32484,7 @@ async function listSkillFiles(skillDir, excludePatterns) {
         for (const entry of entries) {
             const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
             // Never exclude SKILL.md — the spec requires it in every archive
-            if (entry.name !== "SKILL.md" && matchesExclude(entry.name, relPath, excludePatterns))
+            if (entry.name !== "SKILL.md" && matchesExclude(relPath, excludePatterns))
                 continue;
             if (entry.isSymbolicLink()) {
                 // Include symlinks as leaf entries — tar/zip preserve them as-is.
@@ -32512,9 +32512,9 @@ async function listSkillFiles(skillDir, excludePatterns) {
  * Patterns with "/" match against the full relative path.
  * This follows the .gitignore convention.
  */
-function matchesExclude(basename, relPath, patterns) {
+function matchesExclude(relPath, patterns) {
     for (const pattern of patterns) {
-        const target = pattern.includes("/") ? relPath : basename;
+        const target = pattern.includes("/") ? relPath : relPath.split("/").pop();
         if (matchesGlob(target, pattern))
             return true;
     }

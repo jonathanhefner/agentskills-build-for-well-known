@@ -28,64 +28,64 @@ afterEach(async () => {
 
 describe("matchesExclude", () => {
   it("matches exact basename patterns", () => {
-    expect(matchesExclude(".git", ".git", [".git"])).toBe(true);
-    expect(matchesExclude(".gitignore", ".gitignore", [".gitignore"])).toBe(true);
+    expect(matchesExclude(".git", [".git"])).toBe(true);
+    expect(matchesExclude(".gitignore", [".gitignore"])).toBe(true);
   });
 
   it("does not match partial names", () => {
-    expect(matchesExclude(".gitignore", ".gitignore", [".git"])).toBe(false);
-    expect(matchesExclude(".gitt", ".gitt", [".git"])).toBe(false);
+    expect(matchesExclude(".gitignore", [".git"])).toBe(false);
+    expect(matchesExclude(".gitt", [".git"])).toBe(false);
   });
 
   it("matches * wildcard patterns against basenames", () => {
-    expect(matchesExclude("file.swp", "file.swp", ["*.swp"])).toBe(true);
-    expect(matchesExclude("backup~", "backup~", ["*~"])).toBe(true);
+    expect(matchesExclude("file.swp", ["*.swp"])).toBe(true);
+    expect(matchesExclude("backup~", ["*~"])).toBe(true);
     // Standard glob: * does not match leading dots
-    expect(matchesExclude(".test.swp", ".test.swp", ["*.swp"])).toBe(false);
-    expect(matchesExclude(".test.swp", ".test.swp", [".*.swp"])).toBe(true);
+    expect(matchesExclude(".test.swp", ["*.swp"])).toBe(false);
+    expect(matchesExclude(".test.swp", [".*.swp"])).toBe(true);
   });
 
   it("does not match non-matching wildcards", () => {
-    expect(matchesExclude("file.txt", "file.txt", ["*.swp"])).toBe(false);
-    expect(matchesExclude("file.swp.bak", "file.swp.bak", ["*.swp"])).toBe(false);
+    expect(matchesExclude("file.txt", ["*.swp"])).toBe(false);
+    expect(matchesExclude("file.swp.bak", ["*.swp"])).toBe(false);
   });
 
   it("matches against multiple patterns", () => {
     const patterns = [".git", ".DS_Store", "*.swp"];
-    expect(matchesExclude(".git", ".git", patterns)).toBe(true);
-    expect(matchesExclude(".DS_Store", ".DS_Store", patterns)).toBe(true);
-    expect(matchesExclude("x.swp", "x.swp", patterns)).toBe(true);
-    expect(matchesExclude("SKILL.md", "SKILL.md", patterns)).toBe(false);
+    expect(matchesExclude(".git", patterns)).toBe(true);
+    expect(matchesExclude(".DS_Store", patterns)).toBe(true);
+    expect(matchesExclude("x.swp", patterns)).toBe(true);
+    expect(matchesExclude("SKILL.md", patterns)).toBe(false);
   });
 
   it("returns false for empty pattern list", () => {
-    expect(matchesExclude("anything", "anything", [])).toBe(false);
+    expect(matchesExclude("anything", [])).toBe(false);
   });
 
   it("handles patterns with dots correctly", () => {
-    expect(matchesExclude("xDS_Store", "xDS_Store", [".DS_Store"])).toBe(false);
+    expect(matchesExclude("xDS_Store", [".DS_Store"])).toBe(false);
   });
 
   it("supports ? as a single-character glob wildcard", () => {
-    expect(matchesExclude("a", "a", ["?"])).toBe(true);
-    expect(matchesExclude("ab", "ab", ["?"])).toBe(false);
+    expect(matchesExclude("a", ["?"])).toBe(true);
+    expect(matchesExclude("ab", ["?"])).toBe(false);
   });
 
   it("supports [abc] character classes", () => {
-    expect(matchesExclude("a", "a", ["[abc]"])).toBe(true);
-    expect(matchesExclude("d", "d", ["[abc]"])).toBe(false);
+    expect(matchesExclude("a", ["[abc]"])).toBe(true);
+    expect(matchesExclude("d", ["[abc]"])).toBe(false);
   });
 
   it("matches path patterns against relative path (not basename)", () => {
     // Pattern with "/" uses the relative path
-    expect(matchesExclude("deploy.sh", "scripts/deploy.sh", ["scripts/*.sh"])).toBe(true);
-    expect(matchesExclude("deploy.sh", "other/deploy.sh", ["scripts/*.sh"])).toBe(false);
+    expect(matchesExclude("scripts/deploy.sh", ["scripts/*.sh"])).toBe(true);
+    expect(matchesExclude("other/deploy.sh", ["scripts/*.sh"])).toBe(false);
   });
 
   it("matches basename patterns at any depth", () => {
     // Pattern without "/" uses the basename regardless of depth
-    expect(matchesExclude(".git", ".git", [".git"])).toBe(true);
-    expect(matchesExclude(".git", "subdir/.git", [".git"])).toBe(true);
+    expect(matchesExclude(".git", [".git"])).toBe(true);
+    expect(matchesExclude("subdir/.git", [".git"])).toBe(true);
   });
 });
 
