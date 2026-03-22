@@ -22,6 +22,7 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: npm run fmt:check
       - run: npm run lint
       - run: npm test
 
@@ -72,3 +73,28 @@ jobs:
             echo "::error::Expected 2 skills, got $COUNT"
             exit 1
           fi
+
+          # Verify all skill entries have required fields with correct values
+          python3 -c "
+          import json
+          index = json.load(open('$INDEX'))
+          for s in index['skills']:
+              assert 'name' in s, f'Missing name'
+              assert 'type' in s, f'Missing type for {s[\"name\"]}'
+              assert 'description' in s, f'Missing description for {s[\"name\"]}'
+              assert 'url' in s, f'Missing url for {s[\"name\"]}'
+              assert 'digest' in s, f'Missing digest for {s[\"name\"]}'
+              assert s['digest'].startswith('sha256:'), f'Bad digest format for {s[\"name\"]}'
+              assert len(s['digest']) == 71, f'Bad digest length for {s[\"name\"]}'
+              assert s['type'] in ('skill-md', 'archive'), f'Bad type for {s[\"name\"]}'
+
+          # Verify specific skills
+          by_name = {s['name']: s for s in index['skills']}
+          assert 'simple-skill' in by_name, 'Missing simple-skill'
+          assert by_name['simple-skill']['type'] == 'skill-md'
+          assert by_name['simple-skill']['url'] == 'simple-skill/SKILL.md'
+          assert 'complex-skill' in by_name, 'Missing complex-skill'
+          assert by_name['complex-skill']['type'] == 'archive'
+          assert by_name['complex-skill']['url'] == 'complex-skill.tar.gz'
+          print('All skill entries validated.')
+          "

@@ -1,6 +1,6 @@
-name: 'Build Agent Skills Index'
-description: 'Generates a .well-known/agent-skills/ directory with index.json, skill artifacts, and SHA-256 digests.'
-author: 'Agent Skills'
+name: "Build Agent Skills Index"
+description: "Generates a .well-known/agent-skills/ directory with index.json, skill artifacts, and SHA-256 digests."
+author: "Agent Skills"
 
 branding:
   icon: package
@@ -8,18 +8,18 @@ branding:
 
 inputs:
   skills:
-    description: 'Directories to search for skills (one per line). Each is searched for */SKILL.md.'
+    description: "Directories to search for skills (one per line). Each is searched for */SKILL.md."
     required: true
   output:
-    description: 'Path to write the output directory.'
+    description: "Path to write the output directory."
     required: false
-    default: '.well-known/agent-skills'
+    default: ".well-known/agent-skills"
   archive-format:
     description: 'Archive format for multi-file skills: "tar.gz" or "zip".'
     required: false
-    default: 'tar.gz'
+    default: "tar.gz"
   archive-exclude:
-    description: 'Glob patterns of files to exclude from archives (one per line). Replaces the default list when specified.'
+    description: "Glob patterns of files to exclude from archives (one per line). Replaces the default list when specified."
     required: false
     default: |
       .git
@@ -34,8 +34,8 @@ inputs:
 
 outputs:
   output-directory:
-    description: 'Resolved path to the generated output directory.'
+    description: "Resolved path to the generated output directory."
 
 runs:
-  using: 'node20'
-  main: 'dist/index.js'
+  using: "node20"
+  main: "dist/index.js"

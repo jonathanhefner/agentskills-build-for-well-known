@@ -27277,7 +27277,7 @@ async function discoverSkills(inputDirs) {
         for (const entry of entries) {
             if (!entry.isDirectory())
                 continue;
-            const skillMdPath = join(dir, entry.name, 'SKILL.md');
+            const skillMdPath = join(dir, entry.name, "SKILL.md");
             try {
                 await access(skillMdPath);
                 skills.push({ name: entry.name, directory: join(dir, entry.name) });
@@ -32450,10 +32450,10 @@ function parseFrontmatter(content, filePath) {
         throw new Error(`Malformed YAML frontmatter in ${filePath}: ${error instanceof Error ? error.message : error}`);
     }
     const { data } = parsed;
-    if (!data.name || typeof data.name !== 'string') {
+    if (!data.name || typeof data.name !== "string") {
         throw new Error(`Missing or invalid 'name' in frontmatter: ${filePath}`);
     }
-    if (!data.description || typeof data.description !== 'string') {
+    if (!data.description || typeof data.description !== "string") {
         throw new Error(`Missing or invalid 'description' in frontmatter: ${filePath}`);
     }
     return { name: data.name, description: data.description };
@@ -32481,24 +32481,24 @@ async function listSkillFiles(skillDir, excludePatterns) {
             }
         }
     }
-    await walk(skillDir, '');
+    await walk(skillDir, "");
     files.sort();
     return {
         files,
-        isSingleFile: files.length === 1 && files[0] === 'SKILL.md'
+        isSingleFile: files.length === 1 && files[0] === "SKILL.md",
     };
 }
 /** Test whether a basename matches any of the exclude patterns. */
 function matchesExclude(name, patterns) {
     for (const pattern of patterns) {
-        if (!pattern.includes('*')) {
+        if (!pattern.includes("*")) {
             if (name === pattern)
                 return true;
         }
         else {
             // Convert simple glob (only *) to regex
-            const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-            const regex = new RegExp('^' + escaped.replace(/\*/g, '.*') + '$');
+            const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+            const regex = new RegExp("^" + escaped.replace(/\*/g, ".*") + "$");
             if (regex.test(name))
                 return true;
         }
@@ -32512,9 +32512,9 @@ function matchesExclude(name, patterns) {
 function collectEntriesWithDirs(files) {
     const entries = new Set(files);
     for (const file of files) {
-        const parts = file.split('/');
+        const parts = file.split("/");
         for (let i = 1; i < parts.length; i++) {
-            entries.add(parts.slice(0, i).join('/'));
+            entries.add(parts.slice(0, i).join("/"));
         }
     }
     return [...entries].sort();
@@ -32531,27 +32531,27 @@ function collectEntriesWithDirs(files) {
 async function createTarGz(skillDir, files, outputPath) {
     const entries = collectEntriesWithDirs(files);
     const absOutputPath = resolve(outputPath);
-    if (!absOutputPath.endsWith('.tar.gz')) {
+    if (!absOutputPath.endsWith(".tar.gz")) {
         throw new Error(`Output path must end with .tar.gz: ${outputPath}`);
     }
     // Two-step: create uncompressed tar, then compress with gzip -n.
     // This ensures the gzip header has a zero timestamp (reproducible).
     const tarPath = absOutputPath.slice(0, -3); // strip .gz
-    await execFileAsync('tar', [
-        '--mtime=1970-01-01',
-        '--owner=0',
-        '--group=0',
-        '--numeric-owner',
-        '--no-recursion',
-        '-cf',
+    await execFileAsync("tar", [
+        "--mtime=1970-01-01",
+        "--owner=0",
+        "--group=0",
+        "--numeric-owner",
+        "--no-recursion",
+        "-cf",
         tarPath,
-        '-C',
+        "-C",
         skillDir,
-        ...entries
+        ...entries,
     ]);
     // gzip -n: omit original name and timestamp from header
     // gzip -f: force overwrite, replaces tarPath with tarPath.gz
-    await execFileAsync('gzip', ['-nf', tarPath]);
+    await execFileAsync("gzip", ["-nf", tarPath]);
 }
 /**
  * Create a deterministic .zip archive from a skill directory.
@@ -32561,7 +32561,7 @@ async function createTarGz(skillDir, files, outputPath) {
  * exclude extra file attributes.
  */
 async function createZip(skillDir, files, outputPath) {
-    const tempDir = await mkdtemp(join(tmpdir(), 'agentskills-zip-'));
+    const tempDir = await mkdtemp(join(tmpdir(), "agentskills-zip-"));
     try {
         // Copy included files to temp directory
         for (const file of files) {
@@ -32573,8 +32573,8 @@ async function createZip(skillDir, files, outputPath) {
         // Normalize all timestamps to epoch for determinism
         await normalizeTimestamps(tempDir);
         const absOutputPath = resolve(outputPath);
-        await execFileAsync('zip', ['-X', absOutputPath, ...files], {
-            cwd: tempDir
+        await execFileAsync("zip", ["-X", absOutputPath, ...files], {
+            cwd: tempDir,
         });
     }
     finally {
@@ -32597,7 +32597,7 @@ async function normalizeTimestamps(dir) {
 
 /** Compute SHA-256 digest of a buffer, formatted as `sha256:{hex}`. */
 function computeDigest(data) {
-    const hash = createHash('sha256').update(data).digest('hex');
+    const hash = createHash("sha256").update(data).digest("hex");
     return `sha256:${hash}`;
 }
 /** Compute SHA-256 digest of a file, formatted as `sha256:{hex}`. */
@@ -32606,40 +32606,40 @@ async function computeFileDigest(filePath) {
     return computeDigest(data);
 }
 
-const SCHEMA_URI = 'https://schemas.agentskills.io/discovery/0.2.0/schema.json';
+const SCHEMA_URI = "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
 /** Build the index.json content string from an array of skill entries. */
 function buildIndexJson(skills) {
     const index = {
         $schema: SCHEMA_URI,
-        skills
+        skills,
     };
-    return JSON.stringify(index, null, 2) + '\n';
+    return JSON.stringify(index, null, 2) + "\n";
 }
 
 /** Entry point called from index.ts. Reads inputs, runs build, sets outputs. */
 async function run() {
     try {
-        const skillDirs = coreExports.getInput('skills', { required: true })
-            .split('\n')
+        const skillDirs = coreExports.getInput("skills", { required: true })
+            .split("\n")
             .map((s) => s.trim())
             .filter((s) => s.length > 0)
             .map((s) => resolve(s));
-        const outputDir = resolve(coreExports.getInput('output') || '.well-known/agent-skills');
-        const archiveFormat = coreExports.getInput('archive-format') || 'tar.gz';
-        if (archiveFormat !== 'tar.gz' && archiveFormat !== 'zip') {
+        const outputDir = resolve(coreExports.getInput("output") || ".well-known/agent-skills");
+        const archiveFormat = coreExports.getInput("archive-format") || "tar.gz";
+        if (archiveFormat !== "tar.gz" && archiveFormat !== "zip") {
             throw new Error(`Invalid archive-format: "${archiveFormat}". Must be "tar.gz" or "zip".`);
         }
-        const excludePatterns = coreExports.getInput('archive-exclude')
-            .split('\n')
+        const excludePatterns = coreExports.getInput("archive-exclude")
+            .split("\n")
             .map((s) => s.trim())
             .filter((s) => s.length > 0);
         const result = await build({
             skillDirs,
             outputDir,
             archiveFormat,
-            excludePatterns
+            excludePatterns,
         });
-        coreExports.setOutput('output-directory', result.outputDir);
+        coreExports.setOutput("output-directory", result.outputDir);
     }
     catch (error) {
         coreExports.setFailed(error instanceof Error ? error.message : String(error));
@@ -32655,18 +32655,27 @@ async function run() {
 async function build(config) {
     const { skills: discovered, emptyDirs } = await discoverSkills(config.skillDirs);
     if (discovered.length === 0) {
-        throw new Error('No SKILL.md files found in any input directory');
+        throw new Error("No SKILL.md files found in any input directory");
     }
     for (const dir of emptyDirs) {
         coreExports.warning(`No skills found in: ${dir}`);
+    }
+    // Check for duplicate skill directory names across input directories
+    const seen = new Set();
+    for (const skill of discovered) {
+        if (seen.has(skill.name)) {
+            throw new Error(`Duplicate skill directory name "${skill.name}" found across input directories. ` +
+                `Each skill directory name must be unique.`);
+        }
+        seen.add(skill.name);
     }
     await mkdir(config.outputDir, { recursive: true });
     const entries = [];
     for (const skill of discovered) {
         coreExports.startGroup(skill.name);
         // Parse frontmatter
-        const skillMdPath = join(skill.directory, 'SKILL.md');
-        const skillMdContent = await readFile(skillMdPath, 'utf-8');
+        const skillMdPath = join(skill.directory, "SKILL.md");
+        const skillMdContent = await readFile(skillMdPath, "utf-8");
         const frontmatter = parseFrontmatter(skillMdContent, skillMdPath);
         // List files (applying exclude patterns)
         const { files, isSingleFile } = await listSkillFiles(skill.directory, config.excludePatterns);
@@ -32675,21 +32684,21 @@ async function build(config) {
         let type;
         if (isSingleFile) {
             // Single-file skill: copy SKILL.md
-            type = 'skill-md';
+            type = "skill-md";
             const destDir = join(config.outputDir, skill.name);
             await mkdir(destDir, { recursive: true });
-            artifactPath = join(destDir, 'SKILL.md');
+            artifactPath = join(destDir, "SKILL.md");
             await copyFile(skillMdPath, artifactPath);
             url = `${skill.name}/SKILL.md`;
-            coreExports.info('Type: skill-md');
+            coreExports.info("Type: skill-md");
         }
         else {
             // Multi-file skill: create archive
-            type = 'archive';
-            const ext = config.archiveFormat === 'zip' ? '.zip' : '.tar.gz';
+            type = "archive";
+            const ext = config.archiveFormat === "zip" ? ".zip" : ".tar.gz";
             artifactPath = join(config.outputDir, `${skill.name}${ext}`);
             url = `${skill.name}${ext}`;
-            if (config.archiveFormat === 'zip') {
+            if (config.archiveFormat === "zip") {
                 await createZip(skill.directory, files, artifactPath);
             }
             else {
@@ -32708,19 +32717,19 @@ async function build(config) {
             type,
             description: frontmatter.description,
             url,
-            digest
+            digest,
         });
         coreExports.endGroup();
     }
     // Write index.json
     const indexJsonContent = buildIndexJson(entries);
-    await writeFile(join(config.outputDir, 'index.json'), indexJsonContent);
+    await writeFile(join(config.outputDir, "index.json"), indexJsonContent);
     const resolvedOutput = resolve(config.outputDir);
     coreExports.info(`Generated index.json with ${entries.length} skills`);
     return {
         outputDir: resolvedOutput,
         skillCount: entries.length,
-        skills: entries
+        skills: entries,
     };
 }
 
