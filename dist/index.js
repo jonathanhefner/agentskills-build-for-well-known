@@ -32473,9 +32473,9 @@ function parseFrontmatter(content, filePath) {
 
 const execFileAsync = promisify(execFile);
 /**
- * Recursively list files in a skill directory, excluding entries whose
- * basename matches any of the given patterns. Patterns are matched via
- * `path.matchesGlob` against basenames only.
+ * Recursively list files in a skill directory, excluding entries
+ * matching the given patterns. Patterns without "/" match basenames
+ * at any depth; patterns with "/" match relative paths (like .gitignore).
  */
 async function listSkillFiles(skillDir, excludePatterns) {
     const files = [];
@@ -32693,11 +32693,11 @@ async function run() {
  */
 async function build(config) {
     const { skills: discovered, emptyDirs } = await discoverSkills(config.skillDirs);
-    if (discovered.length === 0) {
-        throw new Error("No SKILL.md files found in any input directory");
-    }
     for (const dir of emptyDirs) {
         coreExports.warning(`No skills found in: ${dir}`);
+    }
+    if (discovered.length === 0) {
+        throw new Error("No SKILL.md files found in any input directory");
     }
     // Check for duplicate skill directory names across input directories
     const seen = new Set();

@@ -67,12 +67,12 @@ export async function run(): Promise<void> {
 export async function build(config: ActionConfig): Promise<ActionResult> {
   const { skills: discovered, emptyDirs } = await discoverSkills(config.skillDirs);
 
-  if (discovered.length === 0) {
-    throw new Error("No SKILL.md files found in any input directory");
-  }
-
   for (const dir of emptyDirs) {
     core.warning(`No skills found in: ${dir}`);
+  }
+
+  if (discovered.length === 0) {
+    throw new Error("No SKILL.md files found in any input directory");
   }
 
   // Check for duplicate skill directory names across input directories

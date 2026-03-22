@@ -27,9 +27,9 @@ export interface SkillFiles {
 }
 
 /**
- * Recursively list files in a skill directory, excluding entries whose
- * basename matches any of the given patterns. Patterns are matched via
- * `path.matchesGlob` against basenames only.
+ * Recursively list files in a skill directory, excluding entries
+ * matching the given patterns. Patterns without "/" match basenames
+ * at any depth; patterns with "/" match relative paths (like .gitignore).
  */
 export async function listSkillFiles(
   skillDir: string,
