@@ -40,7 +40,8 @@ export async function listSkillFiles(
   async function walk(dir: string, prefix: string): Promise<void> {
     const entries = await readdir(dir, { withFileTypes: true });
     for (const entry of entries) {
-      if (matchesExclude(entry.name, excludePatterns)) continue;
+      // Never exclude SKILL.md — the spec requires it in every archive
+      if (entry.name !== "SKILL.md" && matchesExclude(entry.name, excludePatterns)) continue;
 
       const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (entry.isSymbolicLink()) {
@@ -71,7 +72,7 @@ export function matchesExclude(name: string, patterns: string[]): boolean {
       if (name === pattern) return true;
     } else {
       // Convert simple glob (only *) to regex
-      const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+      const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
       const regex = new RegExp("^" + escaped.replace(/\*/g, ".*") + "$");
       if (regex.test(name)) return true;
     }
@@ -119,22 +120,28 @@ export async function createTarGz(
   // This ensures the gzip header has a zero timestamp (reproducible).
   const tarPath = absOutputPath.slice(0, -3); // strip .gz
 
-  await execFileAsync("tar", [
-    "--mtime=1970-01-01",
-    "--owner=0",
-    "--group=0",
-    "--numeric-owner",
-    "--no-recursion",
-    "-cf",
-    tarPath,
-    "-C",
-    skillDir,
-    ...entries,
-  ]);
+  try {
+    await execFileAsync("tar", [
+      "--mtime=@0",
+      "--owner=0",
+      "--group=0",
+      "--numeric-owner",
+      "--no-recursion",
+      "-cf",
+      tarPath,
+      "-C",
+      skillDir,
+      ...entries,
+    ]);
 
-  // gzip -n: omit original name and timestamp from header
-  // gzip -f: force overwrite, replaces tarPath with tarPath.gz
-  await execFileAsync("gzip", ["-nf", tarPath]);
+    // gzip -n: omit original name and timestamp from header
+    // gzip -f: force overwrite, replaces tarPath with tarPath.gz
+    await execFileAsync("gzip", ["-nf", tarPath]);
+  } catch (error) {
+    // Clean up intermediate .tar file on failure
+    await rm(tarPath, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 /**

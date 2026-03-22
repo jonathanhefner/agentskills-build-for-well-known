@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { join } from "node:path";
-import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, mkdir, writeFile, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { discoverSkills } from "../src/discover.js";
 
@@ -66,6 +66,21 @@ describe("discoverSkills", () => {
     const result = await discoverSkills([dir]);
     expect(result.skills).toHaveLength(1);
     expect(result.skills[0].name).toBe("has-skill");
+  });
+
+  it("discovers symlinked skill directories", async () => {
+    const dir = await makeTempDir();
+    // Create a real skill directory
+    const realDir = join(dir, "real-skill");
+    await mkdir(realDir, { recursive: true });
+    await writeFile(join(realDir, "SKILL.md"), "---\nname: real\ndescription: real\n---\n");
+    // Symlink to it
+    await symlink(realDir, join(dir, "linked-skill"));
+
+    const result = await discoverSkills([dir]);
+    expect(result.skills).toHaveLength(2);
+    expect(result.skills.map((s) => s.name)).toContain("linked-skill");
+    expect(result.skills.map((s) => s.name)).toContain("real-skill");
   });
 
   it("ignores files (non-directories) in the input directory", async () => {

@@ -1,4 +1,4 @@
-import { readdir, access } from "node:fs/promises";
+import { readdir, access, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 export interface DiscoveredSkill {
@@ -28,7 +28,13 @@ export async function discoverSkills(inputDirs: string[]): Promise<DiscoveryResu
     const entries = await readdir(dir, { withFileTypes: true });
 
     for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
+      // Support both real directories and symlinks to directories
+      let isDir = entry.isDirectory();
+      if (!isDir && entry.isSymbolicLink()) {
+        const target = await stat(join(dir, entry.name));
+        isDir = target.isDirectory();
+      }
+      if (!isDir) continue;
 
       const skillMdPath = join(dir, entry.name, "SKILL.md");
       try {
@@ -45,6 +51,7 @@ export async function discoverSkills(inputDirs: string[]): Promise<DiscoveryResu
     }
   }
 
-  skills.sort((a, b) => a.name.localeCompare(b.name));
+  // Codepoint-based sort for determinism across locales
+  skills.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return { skills, emptyDirs };
 }

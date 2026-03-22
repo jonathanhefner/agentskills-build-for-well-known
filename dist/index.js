@@ -26,7 +26,7 @@ import require$$0$7 from 'diagnostics_channel';
 import require$$2$2 from 'child_process';
 import require$$6$1 from 'timers';
 import { join, dirname, resolve } from 'node:path';
-import { readdir, access, mkdtemp, mkdir, lstat, readlink, symlink, copyFile, rm, lutimes, utimes, readFile, stat, writeFile } from 'node:fs/promises';
+import { readdir, stat, access, mkdtemp, mkdir, lstat, readlink, symlink, copyFile, rm, lutimes, utimes, readFile, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
@@ -27275,7 +27275,13 @@ async function discoverSkills(inputDirs) {
         let found = 0;
         const entries = await readdir(dir, { withFileTypes: true });
         for (const entry of entries) {
-            if (!entry.isDirectory())
+            // Support both real directories and symlinks to directories
+            let isDir = entry.isDirectory();
+            if (!isDir && entry.isSymbolicLink()) {
+                const target = await stat(join(dir, entry.name));
+                isDir = target.isDirectory();
+            }
+            if (!isDir)
                 continue;
             const skillMdPath = join(dir, entry.name, "SKILL.md");
             try {
@@ -27291,7 +27297,8 @@ async function discoverSkills(inputDirs) {
             emptyDirs.push(dir);
         }
     }
-    skills.sort((a, b) => a.name.localeCompare(b.name));
+    // Codepoint-based sort for determinism across locales
+    skills.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     return { skills, emptyDirs };
 }
 
@@ -32470,7 +32477,8 @@ async function listSkillFiles(skillDir, excludePatterns) {
     async function walk(dir, prefix) {
         const entries = await readdir(dir, { withFileTypes: true });
         for (const entry of entries) {
-            if (matchesExclude(entry.name, excludePatterns))
+            // Never exclude SKILL.md — the spec requires it in every archive
+            if (entry.name !== "SKILL.md" && matchesExclude(entry.name, excludePatterns))
                 continue;
             const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
             if (entry.isSymbolicLink()) {
@@ -32502,7 +32510,7 @@ function matchesExclude(name, patterns) {
         }
         else {
             // Convert simple glob (only *) to regex
-            const escaped = pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+            const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
             const regex = new RegExp("^" + escaped.replace(/\*/g, ".*") + "$");
             if (regex.test(name))
                 return true;
@@ -32542,21 +32550,28 @@ async function createTarGz(skillDir, files, outputPath) {
     // Two-step: create uncompressed tar, then compress with gzip -n.
     // This ensures the gzip header has a zero timestamp (reproducible).
     const tarPath = absOutputPath.slice(0, -3); // strip .gz
-    await execFileAsync("tar", [
-        "--mtime=1970-01-01",
-        "--owner=0",
-        "--group=0",
-        "--numeric-owner",
-        "--no-recursion",
-        "-cf",
-        tarPath,
-        "-C",
-        skillDir,
-        ...entries,
-    ]);
-    // gzip -n: omit original name and timestamp from header
-    // gzip -f: force overwrite, replaces tarPath with tarPath.gz
-    await execFileAsync("gzip", ["-nf", tarPath]);
+    try {
+        await execFileAsync("tar", [
+            "--mtime=@0",
+            "--owner=0",
+            "--group=0",
+            "--numeric-owner",
+            "--no-recursion",
+            "-cf",
+            tarPath,
+            "-C",
+            skillDir,
+            ...entries,
+        ]);
+        // gzip -n: omit original name and timestamp from header
+        // gzip -f: force overwrite, replaces tarPath with tarPath.gz
+        await execFileAsync("gzip", ["-nf", tarPath]);
+    }
+    catch (error) {
+        // Clean up intermediate .tar file on failure
+        await rm(tarPath, { force: true }).catch(() => { });
+        throw error;
+    }
 }
 /**
  * Create a deterministic .zip archive from a skill directory.

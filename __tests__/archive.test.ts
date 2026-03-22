@@ -64,6 +64,18 @@ describe("matchesExclude", () => {
     // The dot in .DS_Store should be literal, not regex wildcard
     expect(matchesExclude("xDS_Store", [".DS_Store"])).toBe(false);
   });
+
+  it("treats ? as a literal character (not a glob wildcard)", () => {
+    // ? is not a supported glob wildcard — only * is
+    expect(matchesExclude("a", ["?"])).toBe(false);
+    expect(matchesExclude("?", ["?"])).toBe(true);
+  });
+
+  it("does not crash on ? combined with *", () => {
+    // ? should be escaped in the regex so it doesn't act as a quantifier
+    expect(matchesExclude("foo?.txt", ["*?.txt"])).toBe(true);
+    expect(matchesExclude("foo.txt", ["*?.txt"])).toBe(false);
+  });
 });
 
 describe("listSkillFiles", () => {
@@ -137,6 +149,17 @@ describe("listSkillFiles", () => {
     // Symlinked directory included as a leaf entry, not recursed
     expect(result.files).toContain("link-dir");
     expect(result.files).not.toContain("link-dir/file.txt");
+  });
+
+  it("never excludes SKILL.md regardless of patterns", async () => {
+    const dir = await makeTempDir();
+    await writeFile(join(dir, "SKILL.md"), "content");
+    await writeFile(join(dir, "other.md"), "other");
+
+    // Even with a pattern that matches SKILL.md, it should be preserved
+    const result = await listSkillFiles(dir, ["*.md"]);
+    expect(result.files).toContain("SKILL.md");
+    expect(result.files).not.toContain("other.md");
   });
 
   it("identifies multi-file skill as not single-file", async () => {
