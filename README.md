@@ -148,8 +148,8 @@ dedicated origin per project, use one of the alternatives below.
 
 ### Cloudflare Workers
 
-Each Cloudflare project gets its own subdomain (`{name}.workers.dev`), so
-`.well-known/` is at the origin root. Free tier includes unlimited static
+Each Cloudflare project gets its own subdomain (`{name}.{account}.workers.dev`),
+so `.well-known/` is at the origin root. Free tier includes unlimited static
 asset requests. No credit card required.
 
 ```yaml
@@ -160,6 +160,10 @@ steps:
     with:
       skills: ./skills
       output: ./public/.well-known/agent-skills
+
+  # cloudflare/wrangler-action@v3 defaults to wrangler 3.x, but
+  # wrangler.jsonc and assets are wrangler 4.x features.
+  - run: npm install wrangler@4
 
   - uses: cloudflare/wrangler-action@v3
     with:
@@ -173,6 +177,7 @@ Requires a `wrangler.jsonc` at the repo root:
 ```jsonc
 {
   "name": "my-agent-skills",
+  "compatibility_date": "2026-03-20",
   "assets": { "directory": "./public" },
 }
 ```
