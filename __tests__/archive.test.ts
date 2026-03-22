@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { join } from "node:path";
-import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, mkdir, writeFile, symlink, lstat, readlink } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { tmpdir } from "node:os";
@@ -111,6 +111,34 @@ describe("listSkillFiles", () => {
     expect(result.isSingleFile).toBe(false);
   });
 
+  it("includes symlinks in file listing", async () => {
+    const dir = await makeTempDir();
+    await writeFile(join(dir, "SKILL.md"), "content");
+    await writeFile(join(dir, "target.txt"), "target content");
+    await symlink("target.txt", join(dir, "link.txt"));
+
+    const result = await listSkillFiles(dir, []);
+    expect(result.files).toContain("SKILL.md");
+    expect(result.files).toContain("target.txt");
+    expect(result.files).toContain("link.txt");
+    expect(result.isSingleFile).toBe(false);
+  });
+
+  it("does not recurse into symlinked directories", async () => {
+    const dir = await makeTempDir();
+    await writeFile(join(dir, "SKILL.md"), "content");
+    await mkdir(join(dir, "real-dir"), { recursive: true });
+    await writeFile(join(dir, "real-dir", "file.txt"), "content");
+    await symlink("real-dir", join(dir, "link-dir"));
+
+    const result = await listSkillFiles(dir, []);
+    expect(result.files).toContain("SKILL.md");
+    expect(result.files).toContain("real-dir/file.txt");
+    // Symlinked directory included as a leaf entry, not recursed
+    expect(result.files).toContain("link-dir");
+    expect(result.files).not.toContain("link-dir/file.txt");
+  });
+
   it("identifies multi-file skill as not single-file", async () => {
     const dir = await makeTempDir();
     await writeFile(join(dir, "SKILL.md"), "content");
@@ -174,6 +202,23 @@ describe("createTarGz", () => {
     const digest2 = await computeFileDigest(output2);
     expect(digest1).toBe(digest2);
   });
+
+  it("preserves symlinks in tar.gz archives", async () => {
+    const srcDir = await makeTempDir();
+    await writeFile(join(srcDir, "SKILL.md"), "content");
+    await writeFile(join(srcDir, "target.txt"), "target content");
+    await symlink("target.txt", join(srcDir, "link.txt"));
+
+    const outDir = await makeTempDir();
+    const outputPath = join(outDir, "test.tar.gz");
+
+    await createTarGz(srcDir, ["SKILL.md", "link.txt", "target.txt"], outputPath);
+
+    // tar -tvzf shows symlinks with " -> "
+    const { stdout } = await execFileAsync("tar", ["-tvzf", outputPath]);
+    expect(stdout).toContain("link.txt");
+    expect(stdout).toContain("-> target.txt");
+  });
 });
 
 describe("createZip", () => {
@@ -207,6 +252,27 @@ describe("createZip", () => {
     const digest1 = await computeFileDigest(output1);
     const digest2 = await computeFileDigest(output2);
     expect(digest1).toBe(digest2);
+  });
+
+  it("preserves symlinks in zip archives", async () => {
+    const srcDir = await makeTempDir();
+    await writeFile(join(srcDir, "SKILL.md"), "content");
+    await writeFile(join(srcDir, "target.txt"), "target content");
+    await symlink("target.txt", join(srcDir, "link.txt"));
+
+    const outDir = await makeTempDir();
+    const outputPath = join(outDir, "test.zip");
+
+    await createZip(srcDir, ["SKILL.md", "link.txt", "target.txt"], outputPath);
+
+    // Extract and verify the symlink is preserved
+    const extractDir = await makeTempDir();
+    await execFileAsync("unzip", [outputPath, "-d", extractDir]);
+
+    const linkStat = await lstat(join(extractDir, "link.txt"));
+    expect(linkStat.isSymbolicLink()).toBe(true);
+    const linkTarget = await readlink(join(extractDir, "link.txt"));
+    expect(linkTarget).toBe("target.txt");
   });
 
   it("does not modify source files", async () => {

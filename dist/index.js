@@ -26,7 +26,7 @@ import require$$0$7 from 'diagnostics_channel';
 import require$$2$2 from 'child_process';
 import require$$6$1 from 'timers';
 import { join, dirname, resolve } from 'node:path';
-import { readdir, access, mkdtemp, mkdir, copyFile, rm, utimes, readFile, stat, writeFile } from 'node:fs/promises';
+import { readdir, access, mkdtemp, mkdir, lstat, readlink, symlink, copyFile, rm, lutimes, utimes, readFile, stat, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
@@ -32473,7 +32473,12 @@ async function listSkillFiles(skillDir, excludePatterns) {
             if (matchesExclude(entry.name, excludePatterns))
                 continue;
             const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
-            if (entry.isDirectory()) {
+            if (entry.isSymbolicLink()) {
+                // Include symlinks as leaf entries — tar/zip preserve them as-is.
+                // Do not recurse into symlinked directories.
+                files.push(relPath);
+            }
+            else if (entry.isDirectory()) {
                 await walk(join(dir, entry.name), relPath);
             }
             else if (entry.isFile()) {
@@ -32563,17 +32568,25 @@ async function createTarGz(skillDir, files, outputPath) {
 async function createZip(skillDir, files, outputPath) {
     const tempDir = await mkdtemp(join(tmpdir(), "agentskills-zip-"));
     try {
-        // Copy included files to temp directory
+        // Copy included files to temp directory, preserving symlinks
         for (const file of files) {
             const srcPath = join(skillDir, file);
             const destPath = join(tempDir, file);
             await mkdir(dirname(destPath), { recursive: true });
-            await copyFile(srcPath, destPath);
+            const srcStat = await lstat(srcPath);
+            if (srcStat.isSymbolicLink()) {
+                const target = await readlink(srcPath);
+                await symlink(target, destPath);
+            }
+            else {
+                await copyFile(srcPath, destPath);
+            }
         }
         // Normalize all timestamps to epoch for determinism
         await normalizeTimestamps(tempDir);
+        // -X: exclude extra file attributes; -y: store symlinks as symlinks
         const absOutputPath = resolve(outputPath);
-        await execFileAsync("zip", ["-X", absOutputPath, ...files], {
+        await execFileAsync("zip", ["-Xy", absOutputPath, ...files], {
             cwd: tempDir,
         });
     }
@@ -32587,10 +32600,17 @@ async function normalizeTimestamps(dir) {
     const entries = await readdir(dir, { withFileTypes: true });
     for (const entry of entries) {
         const fullPath = join(dir, entry.name);
-        if (entry.isDirectory()) {
-            await normalizeTimestamps(fullPath);
+        if (entry.isSymbolicLink()) {
+            // lutimes sets the symlink's own timestamp without following it
+            await lutimes(fullPath, epoch, epoch);
         }
-        await utimes(fullPath, epoch, epoch);
+        else if (entry.isDirectory()) {
+            await normalizeTimestamps(fullPath);
+            await utimes(fullPath, epoch, epoch);
+        }
+        else {
+            await utimes(fullPath, epoch, epoch);
+        }
     }
     await utimes(dir, epoch, epoch);
 }
