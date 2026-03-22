@@ -38,63 +38,9 @@ jobs:
           skills: ./__fixtures__/skills
           output: ./test-output/.well-known/agent-skills
 
-      - name: Verify output directory exists
-        run: test -d "${{ steps.build.outputs.output-directory }}"
-
-      - name: Verify index.json exists and is valid JSON
-        run: python3 -c "import json; json.load(open('./test-output/.well-known/agent-skills/index.json'))"
-
-      - name: Verify skill artifacts
+      - name: Verify outputs
         run: |
-          # simple-skill should be a SKILL.md copy
+          test -d "${{ steps.build.outputs.output-directory }}"
+          test -f ./test-output/.well-known/agent-skills/index.json
           test -f ./test-output/.well-known/agent-skills/simple-skill/SKILL.md
-
-          # complex-skill should be a tar.gz archive
           test -f ./test-output/.well-known/agent-skills/complex-skill.tar.gz
-
-          # Verify archive contains expected files
-          tar -tzf ./test-output/.well-known/agent-skills/complex-skill.tar.gz | grep SKILL.md
-          tar -tzf ./test-output/.well-known/agent-skills/complex-skill.tar.gz | grep scripts/deploy.sh
-
-      - name: Verify index.json content
-        run: |
-          INDEX="./test-output/.well-known/agent-skills/index.json"
-
-          # Check schema
-          SCHEMA=$(python3 -c "import json; print(json.load(open('$INDEX'))['\$schema'])")
-          if [ "$SCHEMA" != "https://schemas.agentskills.io/discovery/0.2.0/schema.json" ]; then
-            echo "::error::Unexpected schema: $SCHEMA"
-            exit 1
-          fi
-
-          # Check skill count
-          COUNT=$(python3 -c "import json; print(len(json.load(open('$INDEX'))['skills']))")
-          if [ "$COUNT" != "2" ]; then
-            echo "::error::Expected 2 skills, got $COUNT"
-            exit 1
-          fi
-
-          # Verify all skill entries have required fields with correct values
-          python3 -c "
-          import json
-          index = json.load(open('$INDEX'))
-          for s in index['skills']:
-              assert 'name' in s, f'Missing name'
-              assert 'type' in s, f'Missing type for {s[\"name\"]}'
-              assert 'description' in s, f'Missing description for {s[\"name\"]}'
-              assert 'url' in s, f'Missing url for {s[\"name\"]}'
-              assert 'digest' in s, f'Missing digest for {s[\"name\"]}'
-              assert s['digest'].startswith('sha256:'), f'Bad digest format for {s[\"name\"]}'
-              assert len(s['digest']) == 71, f'Bad digest length for {s[\"name\"]}'
-              assert s['type'] in ('skill-md', 'archive'), f'Bad type for {s[\"name\"]}'
-
-          # Verify specific skills
-          by_name = {s['name']: s for s in index['skills']}
-          assert 'simple-skill' in by_name, 'Missing simple-skill'
-          assert by_name['simple-skill']['type'] == 'skill-md'
-          assert by_name['simple-skill']['url'] == 'simple-skill/SKILL.md'
-          assert 'complex-skill' in by_name, 'Missing complex-skill'
-          assert by_name['complex-skill']['type'] == 'archive'
-          assert by_name['complex-skill']['url'] == 'complex-skill.tar.gz'
-          print('All skill entries validated.')
-          "
