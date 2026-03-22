@@ -42,8 +42,7 @@ export async function listSkillFiles(
     for (const entry of entries) {
       const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
       // Never exclude SKILL.md — the spec requires it in every archive
-      if (entry.name !== "SKILL.md" && matchesExclude(relPath, excludePatterns))
-        continue;
+      if (entry.name !== "SKILL.md" && matchesExclude(relPath, excludePatterns)) continue;
       if (entry.isSymbolicLink()) {
         // Include symlinks as leaf entries — tar/zip preserve them as-is.
         // Do not recurse into symlinked directories.
