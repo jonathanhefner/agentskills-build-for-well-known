@@ -31,7 +31,7 @@ describe("discoverSkills", () => {
   it("returns results sorted by name", async () => {
     const result = await discoverSkills([fixturesDir]);
     const names = result.skills.map((s) => s.name);
-    expect(names).toEqual([...names].sort());
+    expect(names).toEqual([...names].toSorted());
   });
 
   it("reports empty directories", async () => {

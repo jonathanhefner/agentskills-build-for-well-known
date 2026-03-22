@@ -16,6 +16,7 @@ export function parseFrontmatter(content: string, filePath: string): SkillFrontm
   } catch (error) {
     throw new Error(
       `Malformed YAML frontmatter in ${filePath}: ${error instanceof Error ? error.message : error}`,
+      { cause: error },
     );
   }
 

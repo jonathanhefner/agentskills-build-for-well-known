@@ -90,7 +90,7 @@ function collectEntriesWithDirs(files: string[]): string[] {
       entries.add(parts.slice(0, i).join("/"));
     }
   }
-  return [...entries].sort();
+  return [...entries].toSorted();
 }
 
 /**

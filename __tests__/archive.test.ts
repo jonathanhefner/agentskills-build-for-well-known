@@ -106,7 +106,7 @@ describe("listSkillFiles", () => {
 
   it("returns files in sorted order", async () => {
     const result = await listSkillFiles(complexSkillDir, []);
-    expect(result.files).toEqual([...result.files].sort());
+    expect(result.files).toEqual([...result.files].toSorted());
   });
 
   it("excludes files matching patterns", async () => {
@@ -216,7 +216,7 @@ describe("createTarGz", () => {
       .trim()
       .split("\n")
       .map((e) => e.replace(/\/$/, ""))
-      .sort();
+      .toSorted();
 
     expect(entries).toContain("SKILL.md");
     expect(entries).toContain("scripts/deploy.sh");
