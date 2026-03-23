@@ -199,4 +199,4 @@ Project sites serve under `/{repo}/`, which breaks `.well-known/`.
 
 ## License
 
-[MIT](LICENSE)
+[Apache-2.0](LICENSE)
