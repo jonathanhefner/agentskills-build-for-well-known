@@ -1,0 +1,43 @@
+name: "Build Agent Skills Index"
+description: "Generates a .well-known/agent-skills/ directory with index.json, skill artifacts, and SHA-256 digests."
+author: "Agent Skills"
+
+branding:
+  icon: package
+  color: blue
+
+inputs:
+  skills:
+    description: "Directories to search for skills (one per line). Each is searched for */SKILL.md."
+    required: true
+  output:
+    description: "Path to write the output directory."
+    required: false
+    default: ".well-known/agent-skills"
+  archive-format:
+    description: 'Archive format for multi-file skills: "tar.gz" or "zip".'
+    required: false
+    default: "tar.gz"
+  archive-exclude:
+    description: "Glob patterns of files to exclude from archives (one per line). Replaces the default list when specified."
+    required: false
+    default: |
+      .git
+      .gitignore
+      .gitattributes
+      .DS_Store
+      Thumbs.db
+      .vscode
+      .idea
+      *.swp
+      .*.swp
+      *~
+      .*~
+
+outputs:
+  output-directory:
+    description: "Resolved path to the generated output directory."
+
+runs:
+  using: "node24"
+  main: "dist/index.js"
